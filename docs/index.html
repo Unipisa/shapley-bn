@@ -104,7 +104,7 @@
             <div class="step-num">1</div>
             <div class="step-body">
               <h3>Model the network</h3>
-              <p>Provide a Boolean network as a list of update rules (<code>A = B AND NOT C</code>). The tool parses the formulas and builds the network graph.</p>
+              <p>Provide a Boolean network as a list of update rules (<code>D = A AND B AND ( NOT C )</code>). The tool parses the formulas and builds the network graph.</p>
             </div>
           </div>
           <div class="step">
@@ -219,17 +219,32 @@ cd shapley-bn</code></pre>
 python3 webapp.py
 # then open http://127.0.0.1:8000</code></pre>
             <p class="muted">The web UI uses only Python standard library. The underlying analysis still requires the project's Python dependencies (e.g. <code>networkx</code>, <code>numpy</code>, <code>scikit-learn</code>, <code>pyvis</code>).</p>
+            <div class="callout" style="margin-top:14px;">
+              <strong>Recommended:</strong> use the web UI for most analyses. It shows the original network visualization, the KO/KI result chart, and statistics about input configurations for each KO/KI of nodes (in addition to the run log).
+              <br><br>
+              For more complex tasks (for example, integrating two outputs or custom workflows), it is suggested to work directly with the code/CLI.
+            </div>
           </div>
           <div class="note-panel">
             <h3 class="subhead">Web UI features</h3>
             <ul class="checklist">
               <li>Upload an expression file (or point to a local path).</li>
+              <li>Detect internal nodes and select the output node.</li>
               <li>Choose mode, scheme, sampling, and numeric parameters.</li>
-              <li>Toggle test/verbose/decimal options.</li>
-              <li>See the exact command and captured output.</li>
+              <li>Visualize the original network.</li>
+              <li>View KO/KI charts and input-configuration statistics per node.</li>
+              <li>See the exact command and captured output log.</li>
             </ul>
             <p class="muted small-note">Note: this is a local tool (runs on your machine). The GitHub Pages site documents the project; to run analyses, use the CLI or the local web UI.</p>
           </div>
+        </div>
+
+        <div style="margin-top:24px;">
+          <h3 class="subhead">Example (web UI result view)</h3>
+          <figure style="margin:0;">
+            <img src="example.png" alt="Example of the local web UI showing network visualization, KO/KI chart, and input-configuration statistics" style="width:100%;height:auto;border:1px solid #dbe4e1;border-radius:10px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.04);" loading="lazy" />
+            <figcaption class="muted" style="margin-top:8px;font-size:13px;">Example output in the local web UI: original network visualization, KO/KI chart, and per-node input-configuration statistics.</figcaption>
+          </figure>
         </div>
       </div>
     </section>
@@ -246,9 +261,17 @@ python3 webapp.py
             <h3 class="subhead">Example</h3>
             <pre class="code"><code>A = B OR C
 B = A
-C = NOT A
-D = A AND B</code></pre>
+C = ( NOT A )
+D = A AND B AND ( NOT C )</code></pre>
             <p class="muted">Supported operators: <code>AND</code>, <code>OR</code>, <code>NOT</code>, with parentheses for grouping.</p>
+            <div class="callout" style="margin-top:14px;">
+              <strong>Format rules:</strong>
+              <ul class="checklist" style="margin-top:8px;">
+                <li>Do <strong>not</strong> write <code>A AND B AND NOT C</code>. Enclose <code>NOT</code> with parentheses: <code>A AND B AND ( NOT C )</code>.</li>
+                <li>Include a <strong>space before and after parentheses</strong>, e.g. <code>( NOT C )</code> (CellCollective-downloaded format).</li>
+                <li>Use spaces between tokens/operators.</li>
+              </ul>
+            </div>
           </div>
           <div>
             <h3 class="subhead">Example command</h3>

@@ -613,8 +613,16 @@ def render_index(form_state: dict | None = None) -> bytes:
           <input id="name" name="name" type="text" value="{name}" placeholder="e.g. my_model" />
 
           <label for="output">Output node of interest (-o) *</label>
-          <input id="output" name="output" type="text" value="{output}" placeholder="e.g. Apoptosis" required />
-          <div class="hint">Must match a species name in the model.</div>
+          <input id="output" name="output" type="text" value="{output}" placeholder="e.g. Apoptosis" required list="outputList" />
+          <datalist id="outputList"></datalist>
+          <div class="hint">Must match a species name in the model. After selecting/providing a file, internal nodes are detected and shown below.</div>
+          <div id="nodePicker" class="hidden" style="margin-top:8px;">
+            <label for="outputSelect" style="margin-top:0;">Detected internal nodes (select output)</label>
+            <select id="outputSelect">
+              <option value="">-- Select a node --</option>
+            </select>
+            <div class="hint" id="nodePickerHint"></div>
+          </div>
 
           <div class="row">
             <div>
@@ -732,8 +740,16 @@ def render_index(form_state: dict | None = None) -> bytes:
       const netNote = document.getElementById('netNote');
       const resultNote = document.getElementById('resultNote');
       const rowsBody = document.getElementById('rowsBody');
+      const fileInput = document.getElementById('expression_file');
+      const exprPathInput = document.getElementById('expression_path');
+      const outputInput = document.getElementById('output');
+      const outputSelect = document.getElementById('outputSelect');
+      const outputList = document.getElementById('outputList');
+      const nodePicker = document.getElementById('nodePicker');
+      const nodePickerHint = document.getElementById('nodePickerHint');
       let pollTimer = null;
       let chart = null;
+      let parseTimer = null;
 
       function showStatus(msg, kind) {{
         statusBox.className = 'status ' + (kind || 'run');
@@ -799,6 +815,50 @@ def render_index(form_state: dict | None = None) -> bytes:
         }}).join('');
       }}
 
+      function populateOutputChoices(nodes) {{
+        outputList.innerHTML = '';
+        outputSelect.innerHTML = '<option value="">-- Select a node --</option>';
+        (nodes || []).forEach(n => {{
+          const opt = document.createElement('option');
+          opt.value = n;
+          opt.textContent = n;
+          outputSelect.appendChild(opt);
+
+          const opt2 = document.createElement('option');
+          opt2.value = n;
+          outputList.appendChild(opt2);
+        }});
+        const current = (outputInput.value || '').trim();
+        if (current && nodes.includes(current)) {{
+          outputSelect.value = current;
+        }}
+        nodePicker.classList.toggle('hidden', !(nodes && nodes.length));
+      }}
+
+      async function loadNodesForCurrentForm() {{
+        const hasFile = fileInput.files && fileInput.files.length > 0;
+        const hasPath = (exprPathInput.value || '').trim().length > 0;
+        if (!hasFile && !hasPath) {{
+          nodePicker.classList.add('hidden');
+          return;
+        }}
+        const fd = new FormData(form);
+        try {{
+          nodePickerHint.textContent = 'Detecting nodes...';
+          const res = await fetch('/api/parse', {{ method: 'POST', body: fd }});
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Could not parse model');
+          populateOutputChoices(data.internal_nodes || []);
+          const nInt = (data.internal_nodes || []).length;
+          const nIn = (data.inputs || []).length;
+          nodePickerHint.textContent = nInt + ' internal node(s) detected' + (nIn ? ' (' + nIn + ' input node(s) excluded)' : '') + '.';
+        }} catch (e) {{
+          nodePicker.classList.remove('hidden');
+          populateOutputChoices([]);
+          nodePickerHint.textContent = 'Could not detect nodes: ' + e.message;
+        }}
+      }}
+
       async function loadNetworkForCurrentForm() {{
         const fd = new FormData(form);
         try {{
@@ -815,9 +875,25 @@ def render_index(form_state: dict | None = None) -> bytes:
       previewBtn.addEventListener('click', async () => {{
         previewBtn.disabled = true;
         previewBtn.textContent = 'Building preview...';
-        await loadNetworkForCurrentForm();
+        await Promise.all([loadNetworkForCurrentForm(), loadNodesForCurrentForm()]);
         previewBtn.disabled = false;
         previewBtn.textContent = 'Preview network';
+      }});
+
+      outputSelect.addEventListener('change', () => {{
+        if (outputSelect.value) outputInput.value = outputSelect.value;
+      }});
+
+      fileInput.addEventListener('change', () => {{
+        loadNodesForCurrentForm();
+      }});
+
+      exprPathInput.addEventListener('change', () => {{
+        loadNodesForCurrentForm();
+      }});
+      exprPathInput.addEventListener('input', () => {{
+        clearTimeout(parseTimer);
+        parseTimer = setTimeout(() => loadNodesForCurrentForm(), 500);
       }});
 
       async function pollJob(jobId) {{
@@ -869,6 +945,7 @@ def render_index(form_state: dict | None = None) -> bytes:
 
         // Show network preview immediately (from the uploaded file / path) before/during run.
         loadNetworkForCurrentForm();
+        loadNodesForCurrentForm();
 
         const fd = new FormData(form);
         try {{
@@ -958,6 +1035,54 @@ class ShapleyHandler(BaseHTTPRequestHandler):
         form_state["verbose"] = _field_bool(fields, "verbose")
         form_state["decimal"] = _field_bool(fields, "decimal")
         form_state["test"] = _field_bool(fields, "test")
+
+        if parsed.path == "/api/parse":
+            upload_path = None
+            try:
+                expr_file = files.get("expression_file")
+                expr_path_text = _field_text(fields, "expression_path")
+                if expr_file and expr_file[0] and expr_file[1]:
+                    filename, content = expr_file
+                    safe = _safe_name(Path(filename).name)
+                    upload_path = UPLOAD_DIR / f"parse_{uuid.uuid4().hex}_{safe}"
+                    upload_path.write_bytes(content)
+                    expr_path = str(upload_path)
+                elif expr_path_text:
+                    p = Path(expr_path_text).expanduser()
+                    if not p.is_absolute():
+                        p = (REPO_ROOT / p).resolve()
+                    if not p.exists() or not p.is_file():
+                        self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"Expression file not found: {expr_path_text}"})
+                        return
+                    expr_path = str(p)
+                else:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Upload an expression file or provide a local path first."})
+                    return
+
+                from Shapley.speciesHandler import getSpeciesName, getInputNames
+                from Shapley.utilities import readfile
+
+                lines = readfile(expr_path, False)
+                if not lines:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Could not read any lines from the expression file."})
+                    return
+                speciesnames = getSpeciesName(lines, False)
+                inputnames = getInputNames(lines, speciesnames, False)
+                internal_nodes = sorted(speciesnames.difference(inputnames))
+                self._send_json(HTTPStatus.OK, {
+                    "species": sorted(speciesnames),
+                    "inputs": sorted(inputnames),
+                    "internal_nodes": internal_nodes,
+                })
+            except Exception as e:
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Failed to parse model: {e}"})
+            finally:
+                if upload_path and upload_path.exists():
+                    try:
+                        upload_path.unlink()
+                    except OSError:
+                        pass
+            return
 
         if parsed.path == "/api/network":
             upload_path = None
