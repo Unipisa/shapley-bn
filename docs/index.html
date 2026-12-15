@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>shapley-bn — Boolean Shapley Analysis</title>
+  <meta name="description" content="Target-specific gene importance in Boolean networks via Knock-out and Knock-in Shapley values, with an efficient propagation-based computation method." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-mark">S</span>
+        <span class="brand-name">shapley-bn</span>
+      </a>
+      <nav class="nav">
+        <a href="#about">About</a>
+        <a href="#how-it-works">How it works</a>
+        <a href="#get-started">Get started</a>
+        <a href="#cli">CLI</a>
+        <a href="#web-ui">Web UI</a>
+        <a href="#format">Input format</a>
+        <a class="nav-gh" href="https://github.com/Unipisa/shapley-bn" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </div>
+
+  <header class="hero" id="top">
+    <div class="container hero-inner">
+      <p class="eyebrow">Open-source &middot; Boolean Networks &middot; Explainability</p>
+      <h1>Target-specific gene importance in <span class="accent">Boolean networks</span>.</h1>
+      <p class="hero-lead">
+        <strong>shapley-bn</strong> computes <em>Knock-out</em> and <em>Knock-in</em> Shapley values
+        to quantify how much each gene (node) influences a chosen target phenotype in a Boolean network,
+        using an efficient propagation-based method.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#get-started">Get started</a>
+        <a class="btn btn-secondary" href="https://github.com/Unipisa/shapley-bn" target="_blank" rel="noopener">View on GitHub</a>
+      </div>
+      <div class="hero-meta">
+        <span class="meta-pill">Python</span>
+        <span class="meta-pill">Shapley values</span>
+        <span class="meta-pill">KO / KI analysis</span>
+        <span class="meta-pill">Propagation &amp; simulation</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="section" id="about">
+      <div class="container">
+        <div class="section-header">
+          <p class="section-kicker">About</p>
+          <h2>Why shapley-bn?</h2>
+          <p class="section-lead">Boolean networks are widely used to model gene regulatory and signalling systems. Understanding which components actually drive a target phenotype is a core question&mdash;and Shapley values provide a principled, fair attribution.</p>
+        </div>
+        <div class="cards">
+          <div class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="3" fill="currentColor" opacity=".25" stroke="currentColor" stroke-width="1.2"/><path d="M12 4v3M12 17v3M4 12h3M17 12h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            </div>
+            <h3>Target-specific importance</h3>
+            <p>Rank genes by their influence on a specific output/phenotype of interest, not just global network structure.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M7 7l-3 5 3 5M17 7l3 5-3 5M10 19l4-14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <h3>Knock-out &amp; Knock-in</h3>
+            <p>Computes both KO and KI Shapley values, capturing how forcing a component off or on changes the target outcome.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M13 3L4 14h7l-1 7 9-11h-7l1-7z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+            </div>
+            <h3>Efficient propagation</h3>
+            <p>A propagation-based computation over the (binarized) network structure, avoiding exhaustive enumeration where possible.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M4 7h10M4 12h16M4 17h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="18" cy="7" r="2" stroke="currentColor" stroke-width="1.4"/><circle cx="18" cy="17" r="2" stroke="currentColor" stroke-width="1.4"/></svg>
+            </div>
+            <h3>Flexible analysis modes</h3>
+            <p>Choose propagation or simulation, Shapley or uniform weighting, and several input sampling strategies for larger models.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="how-it-works">
+      <div class="container">
+        <div class="section-header">
+          <p class="section-kicker">Method</p>
+          <h2>How it works</h2>
+          <p class="section-lead">The tool evaluates how a node's perturbation affects a target output across input configurations, then aggregates the effect as a Shapley value.</p>
+        </div>
+        <div class="steps">
+          <div class="step">
+            <div class="step-num">1</div>
+            <div class="step-body">
+              <h3>Model the network</h3>
+              <p>Provide a Boolean network as a list of update rules (<code>A = B AND NOT C</code>). The tool parses the formulas and builds the network graph.</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">2</div>
+            <div class="step-body">
+              <h3>Select a target</h3>
+              <p>Pick the output/phenotype node you care about. The analysis measures each node's contribution to this target.</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">3</div>
+            <div class="step-body">
+              <h3>Compute KO/KI Shapley values</h3>
+              <p>Run in <strong>Propagation</strong> mode (efficient, structure-aware) or <strong>Simulation</strong> mode (perturbation-based). Input configurations can be enumerated or sampled.</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">4</div>
+            <div class="step-body">
+              <h3>Inspect the ranking</h3>
+              <p>Get per-node KO/KI values and a ranked list of the most influential components for the chosen target.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="get-started">
+      <div class="container">
+        <div class="section-header">
+          <p class="section-kicker">Get started</p>
+          <h2>Install and run</h2>
+          <p class="section-lead">Clone the repository and run the analysis from the project root. The core program runs as a Python module.</p>
+        </div>
+        <div class="two-col">
+          <div>
+            <h3 class="subhead">1. Clone the repository</h3>
+            <pre class="code"><code>git clone https://github.com/Unipisa/shapley-bn.git
+cd shapley-bn</code></pre>
+
+            <h3 class="subhead">2. Install dependencies</h3>
+            <p class="muted">The code depends on common scientific Python packages (see imports such as <code>networkx</code>, <code>numpy</code>, <code>scikit-learn</code>, <code>pyvis</code>).</p>
+            <pre class="code"><code>pip install networkx numpy scikit-learn pyvis</code></pre>
+
+            <h3 class="subhead">3. Run an analysis</h3>
+            <pre class="code"><code>PYTHONPATH=src python3 -m Shapley \
+  -n my_model \
+  -e path/to/model.txt \
+  -o TargetNode \
+  -m Propagation \
+  -k Shapley \
+  -r all</code></pre>
+          </div>
+          <div class="note-panel">
+            <h3 class="subhead">What you get</h3>
+            <ul class="checklist">
+              <li>Parsed model summary (inputs, intermediates, network structure).</li>
+              <li>KO and KI Shapley values per node for the selected output.</li>
+              <li>Rankings of influential nodes (KO / KI).</li>
+              <li>Timing and model statistics.</li>
+              <li>Optional test mode (<code>-t</code>) to compare against full perturbation simulation.</li>
+            </ul>
+            <div class="callout">
+              <strong>Tip:</strong> For models with many inputs, use a sampling strategy (<code>-r uniform -p 60</code>) instead of <code>all</code> to keep runtime manageable.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="cli">
+      <div class="container">
+        <div class="section-header">
+          <p class="section-kicker">Command line</p>
+          <h2>CLI options</h2>
+          <p class="section-lead">The program is exposed as the <code>Shapley</code> module. Run <code>python3 -m Shapley --help</code> to see all flags.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="opts">
+            <thead>
+              <tr><th>Flag</th><th>Description</th><th>Default</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>-n, --name</code></td><td>Name of the system/model (used in labels and output files).</td><td><em>required</em></td></tr>
+              <tr><td><code>-e, --expression</code></td><td>Path to the Boolean expression/rules file.</td><td><em>required</em></td></tr>
+              <tr><td><code>-o, --output</code></td><td>Target output node to analyze.</td><td><em>required</em></td></tr>
+              <tr><td><code>-m, --mode</code></td><td>Calculation mode: <code>Propagation</code> or <code>Simulation</code>.</td><td><code>Propagation</code></td></tr>
+              <tr><td><code>-k, --scheme</code></td><td>Weighting scheme: <code>Shapley</code> or <code>Uniform</code>.</td><td><code>Shapley</code></td></tr>
+              <tr><td><code>-r, --sampling</code></td><td>Input sampling strategy: <code>all</code>, <code>uniform</code>, <code>antithetic</code>, <code>stratified</code>.</td><td><code>all</code></td></tr>
+              <tr><td><code>-p, --samplePer</code></td><td>Percentage of input combinations to sample (when not <code>all</code>).</td><td><code>60.0</code></td></tr>
+              <tr><td><code>-c, --simPer</code></td><td>Percentage of nodes to simulate during propagation.</td><td><code>0.0</code></td></tr>
+              <tr><td><code>-s, --simprop</code></td><td>Probability to simulate an original node during propagation.</td><td><code>0.3</code></td></tr>
+              <tr><td><code>-t, --test</code></td><td>Also run full perturbation simulation for comparison (slower).</td><td>off</td></tr>
+              <tr><td><code>-v, --verbose</code></td><td>Print detailed logs.</td><td>off</td></tr>
+              <tr><td><code>-d, --decimal</code></td><td>Log decimal input/output mappings.</td><td>off</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="web-ui">
+      <div class="container">
+        <div class="section-header">
+          <p class="section-kicker">Local web interface</p>
+          <h2>Run from a browser</h2>
+          <p class="section-lead">The repository includes a small local web app (<code>webapp.py</code>) so you can upload an expression file and select options without composing CLI commands manually.</p>
+        </div>
+        <div class="two-col">
+          <div>
+            <pre class="code"><code># from the repository root
+python3 webapp.py
+# then open http://127.0.0.1:8000</code></pre>
+            <p class="muted">The web UI uses only Python standard library. The underlying analysis still requires the project's Python dependencies (e.g. <code>networkx</code>, <code>numpy</code>, <code>scikit-learn</code>, <code>pyvis</code>).</p>
+          </div>
+          <div class="note-panel">
+            <h3 class="subhead">Web UI features</h3>
+            <ul class="checklist">
+              <li>Upload an expression file (or point to a local path).</li>
+              <li>Choose mode, scheme, sampling, and numeric parameters.</li>
+              <li>Toggle test/verbose/decimal options.</li>
+              <li>See the exact command and captured output.</li>
+            </ul>
+            <p class="muted small-note">Note: this is a local tool (runs on your machine). The GitHub Pages site documents the project; to run analyses, use the CLI or the local web UI.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="format">
+      <div class="container">
+        <div class="section-header">
+          <p class="section-kicker">Input</p>
+          <h2>Expression file format</h2>
+          <p class="section-lead">A plain text file with one Boolean update rule per line. Nodes not appearing on the left-hand side are treated as inputs.</p>
+        </div>
+        <div class="two-col">
+          <div>
+            <h3 class="subhead">Example</h3>
+            <pre class="code"><code>A = B OR C
+B = A
+C = NOT A
+D = A AND B</code></pre>
+            <p class="muted">Supported operators: <code>AND</code>, <code>OR</code>, <code>NOT</code>, with parentheses for grouping.</p>
+          </div>
+          <div>
+            <h3 class="subhead">Example command</h3>
+            <pre class="code"><code>PYTHONPATH=src python3 -m Shapley \
+  -n toy \
+  -e model.txt \
+  -o D \
+  -m Propagation \
+  -k Shapley \
+  -r all</code></pre>
+            <p class="muted">This computes KO/KI Shapley values for all nodes with respect to target <code>D</code>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="citation">
+      <div class="container">
+        <div class="section-header">
+          <p class="section-kicker">Reference</p>
+          <h2>Citation &amp; license</h2>
+        </div>
+        <div class="two-col">
+          <div class="note-panel">
+            <h3 class="subhead">Repository</h3>
+            <p><a class="link" href="https://github.com/Unipisa/shapley-bn" target="_blank" rel="noopener">github.com/Unipisa/shapley-bn</a></p>
+            <p class="muted">Source code, issues, and updates are hosted on GitHub.</p>
+          </div>
+          <div class="note-panel">
+            <h3 class="subhead">License</h3>
+            <p>This project is released under the <strong>MIT License</strong> (see <code>LICENSE</code> in the repository).</p>
+            <p class="muted">If you use this tool in academic work, please cite the associated paper/project (add the citation details here when available).</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <div class="footer-brand"><span class="brand-mark small">S</span> shapley-bn</div>
+        <p class="muted">Target-specific gene importance in Boolean networks via KO/KI Shapley values.</p>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/Unipisa/shapley-bn" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/Unipisa/shapley-bn/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="https://github.com/Unipisa/shapley-bn/blob/main/LICENSE" target="_blank" rel="noopener">License</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
